@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Погода</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 32rem; margin: 3rem auto; padding: 0 1rem; }
+    form { display: flex; gap: .5rem; margin: 1.5rem 0; }
+    input { flex: 1; padding: .5rem; font-size: 1rem; }
+    button { padding: .5rem 1rem; font-size: 1rem; cursor: pointer; }
+    #result { min-height: 3rem; }
+    .error { color: #b00020; }
+    .card { border: 1px solid #ddd; border-radius: .5rem; padding: 1rem 1.25rem; }
+    .card h2 { margin: 0 0 .25rem; font-size: 1.25rem; }
+    .card .meta { color: #666; font-size: .85rem; margin-bottom: .75rem; }
+    .card .row { display: flex; justify-content: space-between; padding: .25rem 0; }
+    .card .value { font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>Погода</h1>
+
+  <form id="weather-form">
+    <input id="city" name="city" placeholder="Назва міста" autocomplete="off" required>
+    <button type="submit">Показати</button>
+  </form>
+
+  <div id="result"></div>
+
+  <script>
+    // Сторінка звертається до власного ендпоінта застосунку, а не до
+    // зовнішнього API напряму. Як показувати результат і як формулювати
+    // повідомлення про помилку — на ваш розсуд.
+    const form = document.getElementById('weather-form');
+
+    // Показ результату без innerHTML: значення вставляються як текст (захист від XSS).
+    function renderWeather(data) {
+      const card = document.createElement('div');
+      card.className = 'card';
+
+      const title = document.createElement('h2');
+      title.textContent = data.country ? data.city + ', ' + data.country : data.city;
+      card.appendChild(title);
+
+      if (data.observed_at) {
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        meta.textContent = 'Станом на ' + data.observed_at.replace('T', ' ') + ' (за часовим поясом API)';
+        card.appendChild(meta);
+      }
+
+      [['Температура', data.temperature + ' ' + data.temperature_unit],
+       ['Вітер', data.wind_speed + ' ' + data.wind_speed_unit]].forEach(([label, value]) => {
+        const row = document.createElement('div');
+        row.className = 'row';
+        const l = document.createElement('span'); l.textContent = label;
+        const v = document.createElement('span'); v.className = 'value'; v.textContent = value;
+        row.append(l, v);
+        card.appendChild(row);
+      });
+
+      result.replaceChildren(card);
+    }
+
+    const result = document.getElementById('result');
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const city = document.getElementById('city').value.trim();
+      result.className = '';
+      result.textContent = 'Запит…';
+
+      try {
+        const response = await fetch('/api/weather?city=' + encodeURIComponent(city));
+        let data = null;
+        try { data = await response.json(); } catch (_) { /* тіло не JSON */ }
+
+        if (!response.ok) {
+          result.className = 'error';
+          result.textContent = (data && data.message) || 'Сталася помилка. Спробуйте ще раз.';
+          return;
+        }
+
+        renderWeather(data);
+      } catch (error) {
+        result.className = 'error';
+        result.textContent = 'Не вдалося звернутися до сервера.';
+      }
+    });
+  </script>
+</body>
+</html>
